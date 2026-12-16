@@ -1,0 +1,1899 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:">
+<title>麻辣湯タワー</title>
+<meta name="description" content="具材を積め！麻辣湯の器に具材を積み上げて、崩れるまでの高さを競うバランスゲーム。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="麻辣湯タワー">
+<meta property="og:url" content="https://kuonsdev.github.io/mala-tower/">
+<meta property="og:description" content="具材を積め！麻辣湯の器に具材を積み上げて、崩れるまでの高さを競うバランスゲーム。">
+<meta property="og:image" content="https://kuonsdev.github.io/mala-tower/assets/ogp.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="麻辣湯タワー ― 器の上に具材を高く積み上げたイラスト">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="麻辣湯タワー">
+<meta name="twitter:description" content="具材を積め！麻辣湯の器に具材を積み上げて、崩れるまでの高さを競うバランスゲーム。">
+<meta name="twitter:image" content="https://kuonsdev.github.io/mala-tower/assets/ogp.png">
+<meta name="twitter:image:alt" content="麻辣湯タワー ― 器の上に具材を高く積み上げたイラスト">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#FFFBE3; --bowl:#FF8E33; --ink:#47230F; --sub:#9A6B4A;
+    --panel:#FFFDF4; --line:#F0D9AE; --accent:#E4571E;
+    /* 下部のタブバーに回転ボタンが隠れないよう、その高さぶん空ける */
+    --bottom-inset:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  html,body{ height:100%; }
+  body{
+    margin:0; color:var(--ink); background:var(--bg);
+    font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;
+    overflow:hidden;
+    padding-bottom:var(--bottom-inset);
+  }
+  #app{
+    width:100%;
+    max-width:560px;
+    max-width:min(560px, max(360px, 68dvh));
+    margin:0 auto;
+    height:calc(100dvh - var(--bottom-inset));
+    height:calc(100svh - var(--bottom-inset));
+    display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; gap:12px;
+    padding:5px 16px 3px;
+  }
+  h1{
+    margin:0; font-size:29px; font-weight:900; letter-spacing:.03em; line-height:1.1;
+    white-space:nowrap;
+  }
+  h1 span{ color:var(--bowl); }
+  .head-right{ margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .score{ text-align:right; line-height:1.15; white-space:nowrap; }
+  .score-main{ font-size:23px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .score-main small{ font-size:12px; font-weight:700; color:var(--sub); margin-left:2px; }
+  .score-sub{ font-size:11px; font-weight:700; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .head-btns{ display:flex; flex-direction:column; gap:5px; }
+  .mini-btn{
+    width:32px; height:32px; border-radius:50%; padding:0;
+    border:1.5px solid var(--line); background:var(--panel); color:#8A4B1F;
+    font-family:inherit; font-weight:900; font-size:15px; cursor:pointer;
+    display:grid; place-items:center; line-height:1;
+  }
+  .mini-btn:active{ transform:translateY(1px); }
+  .mini-btn.off{ opacity:.38; text-decoration:line-through; }
+  /* ✨ は絵文字フォントだと黄色になるため、単色SVGで他の文字色（茶色）に揃える */
+  #ko-btn{ color:#8A4B1F; }
+  #ko-btn svg{ width:16px; height:16px; display:block; fill:currentColor; }
+  @media (max-width:480px){
+    header{ padding:5px 12px 3px; gap:8px; }
+    h1{ font-size:24px; }
+    .score-main{ font-size:20px; }
+    .score-sub{ font-size:10px; }
+    .mini-btn{ width:30px; height:30px; font-size:14px; }
+  }
+
+  #stage{
+    position:relative; flex:1; min-height:0; margin:2px 12px 12px;
+    border-radius:24px; overflow:hidden;
+    border:1.5px solid #F3DFB4;
+    box-shadow:0 12px 30px rgba(160,100,30,.16), inset 0 0 0 1px rgba(255,255,255,.6);
+    background:var(--bg);
+  }
+  #game{
+    position:absolute; inset:0; width:100%; height:100%; display:block;
+    touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none;
+  }
+
+  .rot-btn{
+    position:absolute; bottom:16px; z-index:4;
+    width:60px; height:60px; border-radius:50%; padding:0;
+    border:1.5px solid #EFD3A0; background:rgba(255,253,244,.9); color:#8A4B1F;
+    font-family:inherit; font-weight:900; font-size:25px; line-height:1; cursor:pointer;
+    box-shadow:0 4px 12px rgba(160,100,30,.22);
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  #rot-left{ left:14px; }
+  #rot-right{ right:14px; }
+  .rot-btn:active{ transform:translateY(2px); }
+  .rot-btn:disabled{ opacity:.35; cursor:default; }
+
+  .overlay{
+    position:absolute; inset:0; z-index:5;
+    display:flex; align-items:center; justify-content:center;
+    padding:14px; background:rgba(71,35,15,.42);
+  }
+  .overlay[hidden]{ display:none; }
+  .panel{
+    width:100%; max-width:400px; background:var(--panel); color:var(--ink);
+    border:1.5px solid var(--line); border-radius:22px; padding:20px 20px 16px;
+    box-shadow:0 14px 34px rgba(90,50,10,.35); text-align:center;
+  }
+  .panel h2{
+    margin:0 0 2px; font-family:"Noto Serif JP",serif; font-weight:900;
+    font-size:27px; letter-spacing:.06em; color:#A11F10;
+  }
+  .big-btn{
+    width:100%; min-height:56px; border:none; border-radius:16px; cursor:pointer;
+    background:linear-gradient(180deg,#FF9E45,#F2761B); color:#FFFDF4;
+    font-family:inherit; font-size:19px; font-weight:900; letter-spacing:.1em;
+    box-shadow:0 4px 0 #C65A17, 0 8px 16px rgba(220,110,30,.35);
+  }
+  .big-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 #C65A17; }
+  .ghost-btn{
+    width:100%; min-height:44px; margin-top:9px; border-radius:14px; cursor:pointer;
+    background:transparent; border:2px solid var(--line); color:#8A5A34;
+    font-family:inherit; font-size:14px; font-weight:900;
+  }
+  .result-height{ font-size:54px; font-weight:900; line-height:1.1; font-variant-numeric:tabular-nums; color:#A11F10;}
+  .result-height small{ font-size:20px; }
+  .result-sub{ font-size:17px; font-weight:900; color:#8A5A34; margin:0 0 2px; line-height:1.4;}
+  .rank-badge{
+    display:inline-block; margin:6px 0 14px; padding:6px 18px; border-radius:999px;
+    background:#47230F; color:#FFF3D8; font-weight:900; font-size:16px; letter-spacing:.1em;
+    transform:rotate(-1.5deg);
+  }
+  .new-record{
+    display:inline-block; margin-left:8px; padding:3px 10px; border-radius:999px;
+    background:var(--bowl); color:#4A2703; font-size:12px; font-weight:900; vertical-align:middle;
+  }
+  .new-record[hidden]{ display:none; }
+
+  #list-btn{
+    position:absolute; top:10px; left:10px; z-index:3;
+    min-height:38px; padding:0 14px; border-radius:999px; cursor:pointer;
+    border:1.5px solid var(--line); background:rgba(255,253,244,.92); color:#8A4B1F;
+    font-family:inherit; font-size:13px; font-weight:900; letter-spacing:.04em;
+    box-shadow:0 3px 10px rgba(160,100,30,.16);
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  #list-btn:active{ transform:translateY(1px); }
+  /* 右上の「つぎ」表示。操作の邪魔をしないようタップは透過させる */
+  #next-chip{
+    position:absolute; top:10px; right:10px; z-index:3;
+    display:flex; align-items:center; gap:7px;
+    max-width:148px; min-height:48px; padding:4px 12px 4px 8px;
+    border-radius:16px;
+    border:1.5px solid var(--line); background:rgba(255,253,244,.92); color:#8A4B1F;
+    box-shadow:0 3px 10px rgba(160,100,30,.16);
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+  }
+  #next-chip img{
+    display:block; width:46px; height:38px; object-fit:contain; flex:none;
+  }
+  .next-text{ line-height:1.2; min-width:0; }
+  .next-label{ font-size:10px; font-weight:900; letter-spacing:.14em; color:var(--sub); }
+  #next-name{ font-size:13px; font-weight:900; color:var(--ink); word-break:break-all; }
+  #list-overlay{ padding:10px; }
+  .list-panel{
+    width:100%; max-width:520px; max-height:100%;
+    display:flex; flex-direction:column;
+    background:var(--panel); color:var(--ink);
+    border:1.5px solid var(--line); border-radius:22px; padding:14px 14px 12px;
+    box-shadow:0 14px 34px rgba(90,50,10,.35);
+  }
+  .list-head{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .list-head h2{
+    margin:0; font-family:"Noto Serif JP",serif; font-weight:900;
+    font-size:23px; letter-spacing:.06em; color:#A11F10;
+  }
+  .list-count{
+    padding:3px 11px; border-radius:999px;
+    background:var(--bowl); color:#4A2703; font-size:12px; font-weight:900;
+  }
+  .list-close{
+    margin-left:auto; width:36px; height:36px; border-radius:50%; padding:0;
+    border:1.5px solid var(--line); background:#FFF8E6; color:#8A4B1F;
+    font-family:inherit; font-weight:900; font-size:17px; line-height:1; cursor:pointer;
+    display:grid; place-items:center; flex:none;
+  }
+  .list-close:active{ transform:translateY(1px); }
+  .ing-grid{
+    display:grid; grid-template-columns:repeat(5, 1fr); gap:6px;
+    overflow-y:auto; min-height:0; padding:2px;
+    -webkit-overflow-scrolling:touch;
+  }
+  @media (min-width:520px){
+    .ing-grid{ grid-template-columns:repeat(6, 1fr); }
+  }
+  .ing-cell{
+    background:#FFF8E6; border:1.5px solid #F3E2BC; border-radius:12px;
+    padding:5px 2px 4px; text-align:center;
+  }
+  .ing-cell img{
+    display:block; width:100%; height:46px; object-fit:contain;
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+  }
+  .ing-name{
+    display:flex; align-items:center; justify-content:center;
+    min-height:26px; margin-top:2px;
+    font-size:10.5px; font-weight:700; line-height:1.25; color:var(--ink);
+    word-break:break-all;
+  }
+  .list-panel .big-btn{ margin-top:11px; flex:none; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <h1 id="phrase">具材を積め<span>！</span></h1>
+    <div class="head-right">
+      <div class="score" aria-live="polite">
+        <div class="score-main"><span id="height-value">0.0</span><small>cm</small></div>
+        <div class="score-sub"><span id="count-value">0</span>個 ・ ベスト <span id="best-value">--</span></div>
+      </div>
+      <div class="head-btns">
+        <button class="mini-btn" id="sound-btn" type="button" aria-label="音の切り替え" aria-pressed="true">&#9834;</button>
+        <button class="mini-btn" id="ko-btn" type="button" aria-label="撃墜エフェクトの切り替え" aria-pressed="true" title="撃墜エフェクト"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 3.5Q10.85 9.65 17 11Q10.85 12.35 9.5 18.5Q8.15 12.35 2 11Q8.15 9.65 9.5 3.5Z"/><path d="M18 1.8Q18.58 4.42 21.2 5Q18.58 5.58 18 8.2Q17.42 5.58 14.8 5Q17.42 4.42 18 1.8Z"/><path d="M18.5 12.9Q18.97 15.03 21.1 15.5Q18.97 15.97 18.5 18.1Q18.03 15.97 15.9 15.5Q18.03 15.03 18.5 12.9Z"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <button id="list-btn" type="button">具材一覧</button>
+
+    <div id="next-chip" aria-label="次の具材">
+      <img id="next-img" alt="">
+      <div class="next-text">
+        <div class="next-label">つぎ</div>
+        <div id="next-name"></div>
+      </div>
+    </div>
+
+    <button class="rot-btn" id="rot-left" type="button" aria-label="左に回転">&#8634;</button>
+    <button class="rot-btn" id="rot-right" type="button" aria-label="右に回転">&#8635;</button>
+
+    <div class="overlay" id="result-overlay" hidden>
+      <div class="panel">
+        <h2 id="result-title">崩れた…</h2>
+        <div class="result-height"><span id="result-height">0.0</span><small> cm</small><span class="new-record" id="new-record" hidden>ベスト更新</span></div>
+        <p class="result-sub" id="result-sub">0個</p>
+        <div><span class="rank-badge" id="result-rank"></span></div>
+        <button class="big-btn" id="retry-btn" type="button">もう一杯積む</button>
+        <button class="ghost-btn" id="copy-btn" type="button">結果をコピー</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="list-overlay" hidden>
+      <div class="list-panel" role="dialog" aria-modal="true" aria-label="具材一覧">
+        <div class="list-head">
+          <h2>具材一覧</h2>
+          <span class="list-count" id="list-count"></span>
+          <button class="list-close" id="list-close" type="button" aria-label="具材一覧を閉じる">&#10005;</button>
+        </div>
+        <div class="ing-grid" id="ing-grid"></div>
+        <button class="big-btn" id="list-back" type="button">閉じて積む</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/matter.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var stage = document.getElementById("stage");
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+
+  if (typeof Matter === "undefined") {
+    document.getElementById("phrase").textContent = "読み込みに失敗した…";
+    return;
+  }
+
+  /* ---------- 定数 ---------- */
+  var W = 380;            // 論理幅
+  var CX = 190;           // 丼の中心x
+  var SOUP_Y = 0;         // スープ表面のy（高さの基準）
+  var TABLE_Y = 88;       // 器の下端の基準（テーブルなし。器は浮いている）
+  // 具材サイズ調整で高さの難易度が上がった分、メモリを詰める。
+  // 調整前の10cm（100px）が15cmと表示される換算（高さ表示は1.5倍）
+  var PX_PER_CM = 20 / 3;
+
+  /* ---------- 具材定義 ---------- */
+  // shape: rect / circle / poly
+  var DEFS = [
+    {id:"bunmoja",  name:"ブンモジャ",     kind:"slab",    shape:"rect", w:84, h:24, chamfer:11,  weight:3, fric:0.55, fill:"#f1dfba", line:"#c9a86a"},
+    {id:"harusame", name:"板春雨",         kind:"slab",    shape:"rect", w:82, h:26, chamfer:11,  weight:2, fric:0.22, fill:"#e9e2c8", line:"#b9ad83"},
+    {id:"youtiao",  name:"油条(揚げパン)", kind:"youtiao", shape:"rect", w:82, h:30, chamfer:14, weight:3, fric:0.6,  fill:"#d99a45", line:"#a96f24"},
+    {id:"atsuage",  name:"厚揚げ",         kind:"block",   shape:"rect", w:76, h:38, chamfer:6,  weight:3, fric:0.8,  fill:"#c97e35", line:"#96571c", inner:"#f4e3c2"},
+    {id:"youngcorn",name:"ヤングコーン",   kind:"youngcorn",shape:"rect", w:86, h:20, chamfer:9, weight:2, fric:0.5,  fill:"#f6dd8a", line:"#c9a84c"},
+    {id:"toppogi",  name:"トッポギ",       kind:"capsule", shape:"rect", w:72, h:25, chamfer:12, weight:3, fric:0.4,  fill:"#fdf3e3", line:"#dcc39c"},
+    {id:"cheese",   name:"チーズトッポギ", kind:"capsule", shape:"rect", w:62, h:27, chamfer:12, weight:2, fric:0.4,  fill:"#fbeed3", line:"#dcb87e", core:"#f5a623"},
+    {id:"sausage",  name:"ソーセージ",     kind:"capsule", shape:"rect", w:82, h:34, chamfer:16, weight:2, fric:0.45, fill:"#d99a68", line:"#b5763f"},
+    {id:"potato",   name:"じゃがいも",     kind:"oval",    shape:"rect", w:58, h:41, chamfer:19, weight:2, fric:0.55, fill:"#f0d492", line:"#c4a35c"},
+    {id:"ika",      name:"いか",           kind:"ika",     shape:"rect", w:52, h:36, chamfer:9,  weight:2, fric:0.5,  fill:"#f7ead9", line:"#cfb294"},
+    {id:"lotus",    name:"レンコン",       kind:"lotus",   shape:"rect", w:86, h:48, chamfer:22, weight:2, fric:0.35, rest:0.08, fill:"#f3e3c3", line:"#c8a878"},
+    {id:"egg",      name:"うずら卵",       kind:"egg",     shape:"circle", r:15, weight:2, fric:0.3,  rest:0.15, fill:"#fdfaf2", line:"#d8cdb8"},
+    {id:"fishball", name:"かに団子",       kind:"ball",    shape:"circle", r:23, weight:2, fric:0.35, rest:0.12, fill:"#fdf0e2", line:"#d8a37e", swirl:"#f59b4c"},
+    {id:"lamb",     name:"ラム肉",         kind:"capsule", shape:"rect", w:88, h:34, chamfer:15, weight:3, fric:0.5, fill:"#e8a09a", line:"#b96a63"},
+    {id:"shiitake", name:"しいたけ",       kind:"shiitake",shape:"poly", w:68, h:48, weight:2, fric:0.65,
+      points:[[-34,2],[-24,-18],[0,-24],[24,-18],[34,2],[16,12],[10,24],[-10,24],[-16,12]]},
+    {id:"bokchoy",  name:"チンゲン菜",         kind:"leaf",    shape:"poly", w:92, h:36, weight:2, fric:0.55, density:0.0007, air:0.02,
+      leaf:"#3e9e5f", leafDark:"#2a7a46", stem:"#e8f3d8",
+      points:[[-46,4],[-40,-10],[-18,-8],[6,-16],[34,-18],[46,-6],[44,10],[20,17],[-6,10],[-28,14],[-44,12]]},
+    {id:"hakusai",  name:"白菜",           kind:"hakusai", shape:"poly", w:90, h:68, weight:2, fric:0.6, density:0.0007, air:0.018,
+      points:[[-45,16],[-39,-13],[-15,-25],[0,-34],[16,-26],[38,-15],[45,15],[25,29],[7,34],[-9,34],[-27,28]]},
+    {id:"kikurage", name:"キクラゲ",       kind:"kikurage",shape:"poly", w:60, h:42, weight:2, fric:0.6, density:0.0006, air:0.025,
+      fill:"#4a2c20", line:"#2c1a12", hi:"#8a5f49",
+      points:[[-30,10],[-24,-14],[-8,-8],[2,-20],[14,-10],[30,-14],[28,12],[10,20],[-12,18]]},
+    {id:"enoki",    name:"エノキ",         kind:"enoki",   shape:"poly", w:44, h:64, weight:2, fric:0.55, density:0.0008,
+      points:[[-16,32],[-22,-18],[-12,-32],[0,-25],[12,-32],[22,-18],[16,32]]},
+    {id:"shrimp",   name:"えび",           kind:"shrimp",  shape:"poly", w:58, h:46, weight:2, fric:0.5,
+      points:[[-26,16],[-28,-8],[-10,-22],[14,-20],[28,-4],[22,18],[2,24]]},
+    {id:"rainbow",  name:"虹団子",         kind:"rainbow", shape:"rect", w:94, h:21, chamfer:10, weight:2, fric:0.35, rest:0.08},
+    {id:"spinach",  name:"ほうれん草",     kind:"leaf",    shape:"poly", w:56, h:64, weight:2, fric:0.55, density:0.0007, air:0.02,
+      leaf:"#2f8f4e", leafDark:"#1f6b38", stem:"#cfe3b8",
+      points:[[-6,32],[-20,10],[-28,-12],[-16,-30],[-2,-22],[8,-32],[24,-20],[27,-2],[14,14],[7,32]]},
+    {id:"shirokiku",name:"白キクラゲ",     kind:"kikurage",shape:"poly", w:58, h:44, weight:2, fric:0.6, density:0.0006, air:0.025,
+      fill:"#f7f0dd", line:"#d8c49a", hi:"#e3d3ac",
+      points:[[-29,12],[-26,-12],[-12,-18],[-2,-8],[8,-20],[20,-12],[29,-16],[27,12],[8,21],[-14,19]]},
+    {id:"yamakura", name:"山クラゲ",       kind:"kikurage",shape:"poly", w:54, h:30, weight:2, fric:0.55, density:0.0007, air:0.018,
+      fill:"#8fbf6f", line:"#5d8f45", hi:"#cfe8b8",
+      points:[[-27,5],[-19,-10],[-8,-3],[0,-13],[10,-4],[20,-11],[27,3],[16,13],[0,9],[-16,14]]},
+    {id:"himetake", name:"ヒメタケノコ",   kind:"takenoko",shape:"cross", w:65, h:96, len:106, thick:12, cross:1.02, weight:2, fric:0.5},
+    {id:"maitake",  name:"マイタケ",       kind:"maitake", shape:"poly", w:50, h:46, weight:2, fric:0.6, density:0.0007, air:0.015,
+      points:[[-8,23],[-24,12],[-25,-8],[-13,-19],[-4,-10],[3,-23],[12,-12],[23,-16],[25,3],[17,17],[6,23]]},
+    {id:"yuba",     name:"湯葉",           kind:"yuba",    shape:"rect", w:71, h:21, chamfer:10,  weight:2, fric:0.35, density:0.0007, air:0.02, fill:"#f6e7c1", line:"#d9b978"},
+    {id:"hachinosu",name:"ハチノス",       kind:"honey",   shape:"poly", w:54, h:47, weight:1, fric:0.6,
+      points:[[27,0],[14,23],[-14,23],[-27,0],[-14,-23],[14,-23]]},
+    {id:"pakuchi",  name:"パクチー",       kind:"leaf",    shape:"poly", w:64, h:42, weight:1, fric:0.5, density:0.0004, air:0.045,
+      leaf:"#4fae62", leafDark:"#35804a", stem:"#cfe8c0",
+      points:[[-32,12],[-26,-14],[-10,-6],[-4,-20],[8,-8],[20,-18],[32,6],[16,20],[-14,20]]}
+  ];
+  var byId = {};
+  DEFS.forEach(function(d){
+    byId[d.id] = d;
+    if (d.shape === "circle"){ d.w = d.r*2; d.h = d.r*2; }
+    if (d.points){
+      var cx=0, cy=0;
+      d.points.forEach(function(p){ cx+=p[0]; cy+=p[1]; });
+      cx/=d.points.length; cy/=d.points.length;
+      d.localPoints = d.points.map(function(p){ return {x:p[0]-cx, y:p[1]-cy}; });
+    }
+  });
+
+  var DRAW_SIZE = {
+    bunmoja:[88,20], harusame:[86,28], youtiao:[86,30], atsuage:[80,39], youngcorn:[90,21],
+    sausage:[86,39], shiitake:[64,52], bokchoy:[96,37], hakusai:[96,77], kikurage:[55,46],
+    enoki:[46,69], shrimp:[55,48], spinach:[62,69], shirokiku:[60,43],
+    yamakura:[58,40], himetake:[64,100], maitake:[52,52],
+    pakuchi:[64,42,1.5708], hachinosu:[54,47],
+    lotus:[92,55], egg:[27,33], fishball:[47,51],
+    lamb:[92,40], rainbow:[98,23]
+  };
+  DEFS.forEach(function(d){
+    var ds = DRAW_SIZE[d.id];
+    if (ds){ d.dw = ds[0]; d.dh = ds[1]; if (ds[2]) d.imgRot = ds[2]; }
+  });
+
+  /* ---------- サイズ5段階 ----------
+     目安は調整前のレンコン（86x48）が5、うずら卵（直径30）が1。
+     縦横比は変えず、面積の平方根（かさ）が段階に合うよう拡縮する。
+     長い具材は長いまま、薄い具材は薄いままなので、
+     同じ段階でも見た目の長さは揃わない（だいたいの段階分け）。 */
+  var SIZE_TIER = {
+    spinach:5, atsuage:5, bokchoy:5,
+    potato:4, lotus:4, shrimp:4, himetake:4,
+    harusame:3, youngcorn:3, ika:3, fishball:3, lamb:3,
+    hakusai:3, rainbow:3, shirokiku:3, yamakura:3,
+    bunmoja:2, youtiao:2, toppogi:2, sausage:2, shiitake:2,
+    kikurage:2, enoki:2, maitake:2, yuba:2, hachinosu:2, pakuchi:2,
+    egg:1, cheese:1
+  };
+  (function applySizeTiers(){
+    var bulk1 = 30;                    // うずら卵の直径
+    var bulk5 = Math.sqrt(86 * 48);    // 調整前のレンコンのかさ
+    DEFS.forEach(function(d){
+      var tier = SIZE_TIER[d.id];
+      if (!tier) return;
+      d.tier = tier;
+      var target = bulk1 + (bulk5 - bulk1) * (tier - 1) / 4;
+      var s = target / Math.sqrt(d.w * d.h);
+      d.sizeScale = s;
+      d.w *= s; d.h *= s;
+      if (d.dw) d.dw *= s;
+      if (d.dh) d.dh *= s;
+      if (d.r) d.r *= s;
+      if (d.chamfer) d.chamfer *= s;
+      if (d.len) d.len *= s;
+      if (d.thick) d.thick *= s;
+      if (d.points) d.points = d.points.map(function(p){ return [p[0] * s, p[1] * s]; });
+      if (d.localPoints) d.localPoints = d.localPoints.map(function(p){
+        return { x: p.x * s, y: p.y * s };
+      });
+    });
+  })();
+  var ingImages = {};
+  DEFS.forEach(function(d){
+    var im = new Image();
+    im.src = "assets/ing/" + d.id + ".png";
+    ingImages[d.id] = im;
+  });
+
+  // 器は添付画像そのもの（白背景を透過した assets/bowl.png）。描き直さない
+  var bowlImage = new Image();
+  bowlImage.src = "assets/bowl.png";
+  // 横幅だけ約10%縮める（336→302）。高さは元の336換算のまま保つ
+  var BOWL_W = 302;
+  var BOWL_H_REF_W = 336;
+  // 画像内のスープ面・縁の位置（切り抜き後の比率）。具材の前後関係に使う
+  function bowlRect(){
+    if (!bowlImage.complete || !bowlImage.naturalWidth) return null;
+    var h = BOWL_H_REF_W * bowlImage.naturalHeight / bowlImage.naturalWidth;
+    var y = TABLE_Y + 1 - h;
+    return {
+      x: CX - BOWL_W / 2, y: y, w: BOWL_W, h: h,
+      rimY: y + h * 0.195,
+      soupY: y + h * 0.251, soupRx: BOWL_W * 0.344, soupRy: h * 0.078
+    };
+  }
+
+  var RANKS = [
+    [0,   "具材選び中"],
+    [8,   "ちょい盛り"],
+    [16,  "並盛り"],
+    [26,  "大盛り"],
+    [38,  "山盛り"],
+    [52,  "激辛タワー"],
+    [70,  "麻辣スカイツリー"],
+    [95,  "雲の上の麻辣湯"],
+    [130, "天竺到達"]
+  ];
+  function rankFor(cm){
+    var r = RANKS[0][1];
+    for (var i=0;i<RANKS.length;i++){ if (cm >= RANKS[i][0]) r = RANKS[i][1]; }
+    return r;
+  }
+
+  /* ---------- 状態 ---------- */
+  var engine, world;
+  var state = "title"; // title | aiming | falling | collapsing | over
+  var bodies = [];          // 積んだ具材
+  var activeBody = null;    // 落下中
+  var currentDef = null;
+  var nextDef = null;       // 右上に名前付きで出す次の具材
+  var bag = [];
+  var aimX = CX, aimTargetX = CX;
+  var angle = 0, angleTarget = 0;
+  var spawnAt = 0, dropAt = 0, collapseAt = 0;
+  var settledCount = 0;
+  var maxHeightPx = 0;
+  var bestCm = 0;
+  var isNewRecord = false;
+  var camTop = -520, camTarget = -520;
+  var viewH = 620, scale = 1;
+  var shake = 0;
+  var stillFrames = 0;
+  var soundOn = true;
+  var audioCtx = null;
+  var keys = {};
+  var koOn = true;
+  var koEffect = null; // 撃墜エフェクト {at, x, y, angle} 消えた位置から画面中央へ伸びる
+  var koPending = null; // 画面から完全に消えるのを待っている撃墜 {body, since}
+  var koAt = -1000000000; // 撃墜が発動した時刻
+  var koImage = new Image();
+  koImage.src = "assets/ko-effect.webp"; // 添付素材（自由使用可）の赤を連番シート化したもの
+  var bowlAngle = 0, bowlVel = 0;
+  var stackWobbleAt = -10000, stackWobbleAmp = 0;
+  var ripples = [];
+
+  /* ---------- 音 ---------- */
+  function ensureAudio(){
+    if (!audioCtx){
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, vol, type, slideTo){
+    if (!soundOn || !audioCtx) return;
+    try{
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }catch(e){}
+  }
+  // 撃墜音：ノイズの爆発＋低く落ちる唸り
+  function koBoom(){
+    if (!soundOn || !audioCtx) return;
+    try{
+      var t = audioCtx.currentTime;
+      var len = Math.floor(audioCtx.sampleRate * 0.55);
+      var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++){
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+      }
+      var src = audioCtx.createBufferSource(); src.buffer = buf;
+      var filt = audioCtx.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.setValueAtTime(3200, t);
+      filt.frequency.exponentialRampToValueAtTime(180, t + 0.5);
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.5, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+      src.start(t);
+    }catch(e){}
+    tone(220, 0.55, 0.16, "sawtooth", 38);
+    tone(880, 0.28, 0.05, "triangle", 1760);
+  }
+  function thock(strength){
+    tone(88 + Math.random()*26, 0.2, Math.min(0.2, 0.04 + strength*0.028), "sine", 44);
+    tone(210 + Math.random()*60, 0.06, Math.min(0.05, strength*0.008), "triangle", 130);
+  }
+
+  /* ---------- 抽選 ---------- */
+  function refillBag(){
+    bag = [];
+    DEFS.forEach(function(d){ for (var i=0;i<d.weight;i++) bag.push(d); });
+    for (var i=bag.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var t = bag[i]; bag[i]=bag[j]; bag[j]=t;
+    }
+  }
+  function drawDef(){
+    if (!bag.length) refillBag();
+    return bag.pop();
+  }
+  function pickFrom(ids){ return byId[ids[Math.floor(Math.random()*ids.length)]]; }
+
+  /* ---------- 物理ワールド ---------- */
+  function buildWorld(){
+    engine = Matter.Engine.create({ enableSleeping:true });
+    engine.positionIterations = 10;
+    engine.velocityIterations = 8;
+    engine.gravity.y = 0.58;
+    world = engine.world;
+
+    var statics = [];
+    // スープ表面（積む土台）：器のグラフィック幅302（x39〜341）に判定を合わせ、
+    // フチの先まで乗れるよう幅299（x41〜340）まで広げる。
+    // 土台の具材がフチで滑って崩れないよう、フチの摩擦を強める。
+    // Matterの静摩擦は接触する2物体の大きい方、動摩擦は小さい方が効くので、
+    // 具材同士の摩擦（転がり調整済み）はそのままに、土台側の
+    // frictionStatic を大きくして土台だけ滑りにくくする
+    statics.push(Matter.Bodies.rectangle(CX, SOUP_Y + 12, 299, 24, {
+      isStatic:true, friction:1.4, frictionStatic:2.2, label:"soup"
+    }));
+    // 器の外壁にもグラフィックの輪郭どおり判定を置く。
+    // こぼれた具材が橙の壁をすり抜けず、外壁を滑って落ちていく
+    // 横幅を10%縮めた器の輪郭に合わせ、各xを中心190へ10%寄せた位置
+    var wallProfile = [[55,18],[62.2,30],[71.2,42],[83.8,53],[100,63],[115.3,72]];
+    for (var wi = 0; wi < wallProfile.length - 1; wi++){
+      var wp1 = wallProfile[wi], wp2 = wallProfile[wi + 1];
+      var wLen = Math.hypot(wp2[0] - wp1[0], wp2[1] - wp1[1]);
+      var wAng = Math.atan2(wp2[1] - wp1[1], wp2[0] - wp1[0]);
+      // 外壁もフチ側は摩擦を強めるが、こぼれた具材が壁に張り付かず
+      // 滑り落ちて画面外へ消える程度にとどめる
+      statics.push(Matter.Bodies.rectangle(
+        (wp1[0] + wp2[0]) / 2, (wp1[1] + wp2[1]) / 2, wLen + 6, 10,
+        { isStatic:true, friction:0.6, frictionStatic:0.8, label:"rim", angle:wAng, chamfer:{ radius:5 } }));
+      statics.push(Matter.Bodies.rectangle(
+        CX * 2 - (wp1[0] + wp2[0]) / 2, (wp1[1] + wp2[1]) / 2, wLen + 6, 10,
+        { isStatic:true, friction:0.6, frictionStatic:0.8, label:"rim", angle:Math.PI - wAng, chamfer:{ radius:5 } }));
+    }
+    // テーブルも器の外側の受けも置かない。
+    // 器からこぼれた具材は外壁を滑って落ち、画面の外へ消える
+    Matter.Composite.add(world, statics);
+
+    Matter.Events.on(engine, "collisionStart", function(ev){
+      for (var i=0;i<ev.pairs.length;i++){
+        // 複合ボディ（ヒメタケノコのX）はパーツで来ることがあるので親に寄せる
+        var a = ev.pairs[i].bodyA.parent || ev.pairs[i].bodyA;
+        var b = ev.pairs[i].bodyB.parent || ev.pairs[i].bodyB;
+        var firstLand = !!(activeBody && (a === activeBody || b === activeBody) && !activeBody.plugin.landed);
+        if (activeBody && (a === activeBody || b === activeBody)) activeBody.plugin.landed = true;
+        var sp = Math.max(a.speed, b.speed);
+        if (sp > 1.0 && (state === "falling" || state === "aiming")){
+          // 落ちた時の衝撃波（塔の揺れ・器の傾き・画面の揺れ・つぶれ・波紋）は半分に
+          [a, b].forEach(function(body){
+            if (body.label === "ingredient"){
+              body.plugin.squashVel = (body.plugin.squashVel || 0) + Math.min(1.0, sp * 0.16);
+            }
+          });
+          if (firstLand && sp > 1.3){
+            stackWobbleAmp = Math.min(0.5, sp / 8.4);
+            stackWobbleAt = performance.now();
+            bowlVel += ((activeBody.position.x - CX) / CX) * Math.min(0.0275, sp * 0.0045);
+            if (activeBody.position.y > -90){
+              ripples.push({ at: performance.now(), x: activeBody.position.x, s: Math.min(0.5, sp / 7.2) });
+              if (ripples.length > 5) ripples.shift();
+            }
+            thock(sp);
+            if (sp > 3.2) shake = Math.min(1.6, sp * 0.25);
+            if (navigator.vibrate && sp > 2.6) { try{ navigator.vibrate(14); }catch(e){} }
+          } else if (sp > 2.4){
+            thock(sp * 0.55);
+          }
+        }
+      }
+    });
+  }
+
+  function createBody(def, x, y, ang){
+    // 転がり・倒れ込みの摩擦を少し弱める。滑って流れるほどは下げない
+    // （動摩擦は1割減、静摩擦 1.1→0.65）。
+    // 直立で止まる主因は早すぎるスリープで倒れかけのまま固まることだったので、
+    // sleepThreshold を 50→110 に延ばし、倒れ切るまで重力に任せる。
+    // frictionAir は据え置き：下げると丸い具材が転がりすぎて器から出てしまう
+    var opts = {
+      friction: (def.fric != null ? def.fric : 0.55) * 0.9,
+      frictionStatic: 0.65,
+      frictionAir: def.air != null ? def.air : 0.007,
+      // 着地の跳ね返りも半分にして、衝撃が塔へ伝わりにくくする
+      restitution: (def.rest != null ? def.rest : 0.03) * 0.5,
+      density: def.density != null ? def.density : 0.0015,
+      slop: 0.02,
+      sleepThreshold: 110,
+      label: "ingredient"
+    };
+    var body;
+    if (def.shape === "cross"){
+      // 二本クロス（X）の複合ボディ。見た目どおり当たり判定もXになる
+      var partOpts = Object.assign({}, opts, { chamfer: { radius: def.thick/2 - 1 } });
+      var p1 = Matter.Bodies.rectangle(x, y, def.len, def.thick, partOpts);
+      Matter.Body.setAngle(p1, def.cross);
+      var p2 = Matter.Bodies.rectangle(x, y, def.len, def.thick, partOpts);
+      Matter.Body.setAngle(p2, -def.cross);
+      body = Matter.Body.create(Object.assign({}, opts, { parts: [p1, p2] }));
+      Matter.Body.setPosition(body, {x:x, y:y});
+    } else if (def.shape === "circle"){
+      body = Matter.Bodies.circle(x, y, def.r, opts);
+    } else if (def.shape === "poly"){
+      body = Matter.Bodies.rectangle(x, y, def.w, def.h, opts);
+      Matter.Body.setVertices(body, Matter.Vertices.create(
+        def.localPoints.map(function(p){ return {x:p.x, y:p.y}; }), body));
+      Matter.Body.setPosition(body, {x:x, y:y});
+    } else {
+      opts.chamfer = { radius: Math.min(def.chamfer || 4, def.h/2 - 0.5) };
+      body = Matter.Bodies.rectangle(x, y, def.w, def.h, opts);
+    }
+    Matter.Body.setAngle(body, ang);
+    body.plugin.def = def;
+    body.plugin.landed = false;
+    body.plugin.squash = 0;
+    body.plugin.squashVel = 0;
+    return body;
+  }
+
+  /* ---------- ゲーム進行 ---------- */
+  function highestY(){
+    var top = SOUP_Y;
+    for (var i=0;i<bodies.length;i++){
+      var b = bodies[i];
+      if (b === activeBody && !b.plugin.landed) continue;
+      if (b.bounds.min.y < top) top = b.bounds.min.y;
+    }
+    return top;
+  }
+  // 落下開始位置そのものは変えない（調整前の30cm＝今のメモリで45cmの位置、300px上）。
+  // 塔がそれより高くなったら塔の上から
+  function spawnY(){ return Math.min(-45 * PX_PER_CM, highestY() - 135); }
+
+  function resetGame(toTitle){
+    buildWorld();
+    bodies = [];
+    activeBody = null;
+    settledCount = 0;
+    koEffect = null;
+    koPending = null;
+    koAt = -1000000000;
+    maxHeightPx = 0;
+    isNewRecord = false;
+    refillBag();
+    currentDef = pickFrom(["atsuage","potato","lotus"]);
+    nextDef = drawDef();
+    updateNextPreview();
+    aimX = aimTargetX = CX;
+    angle = angleTarget = 0;
+    spawnAt = performance.now();
+    camTop = camTarget = initialCamTop();
+    state = "aiming";
+    updateStats();
+    setControlsEnabled(true);
+  }
+
+  function initialCamTop(){ return 152 - viewH; }
+
+  function dropPiece(){
+    if (state !== "aiming") return;
+    ensureAudio();
+    var body = createBody(currentDef, aimX, spawnY(), angle);
+    Matter.Composite.add(world, body);
+    bodies.push(body);
+    activeBody = body;
+    state = "falling";
+    dropAt = performance.now();
+    stillFrames = 0;
+    tone(380, 0.16, 0.03, "sine", 170);
+    setControlsEnabled(false);
+  }
+
+  function settleSuccess(){
+    settledCount++;
+    activeBody = null;
+    currentDef = nextDef || drawDef();
+    nextDef = drawDef();
+    updateNextPreview();
+    aimX = aimTargetX = CX;
+    angle = angleTarget = 0;
+    spawnAt = performance.now();
+    state = "aiming";
+    tone(620 + Math.min(400, settledCount * 18), 0.1, 0.03, "sine");
+    updateStats();
+    setControlsEnabled(true);
+  }
+
+  function startCollapse(fallenBody){
+    if (state === "collapsing" || state === "over") return;
+    state = "collapsing";
+    collapseAt = performance.now();
+    setControlsEnabled(false);
+    // スマブラ撃墜風エフェクトは、具材が画面から完全に消えてから
+    // その消えた位置で発動させる。ここでは待機だけ登録する
+    if (koOn){
+      koPending = { body: fallenBody, since: collapseAt };
+    } else {
+      koPending = null;
+      shake = 4;
+    }
+  }
+
+  // 具材が画面から完全に消えていたら、消えた位置（画面の縁の点）を返す。
+  // まだ一部でも見えていれば null。下・左右・上、どの縁から出ても拾う
+  function koExitOrigin(body){
+    if (!body) return { x: W / 2, y: viewH };
+    var minY = body.bounds.min.y - camTop;
+    var maxY = body.bounds.max.y - camTop;
+    var outBottom = minY >= viewH;
+    var outTop = maxY <= 0;
+    var outLeft = body.bounds.max.x <= 0;
+    var outRight = body.bounds.min.x >= W;
+    if (!outBottom && !outTop && !outLeft && !outRight) return null;
+    // 縁に沿った位置は具材の中心をそのまま使い、角から出た場合は角に寄せる
+    return {
+      x: outLeft ? 0 : outRight ? W
+        : Math.max(0, Math.min(W, body.position.x)),
+      y: outTop ? 0 : outBottom ? viewH
+        : Math.max(0, Math.min(viewH, body.position.y - camTop))
+    };
+  }
+
+  // 壁に引っかかる等で消え切らない場合の起点。画面中央から具材へ引いた
+  // 線を画面の縁まで伸ばした点にし、中央へ向かう向きは保つ
+  function koFallbackOrigin(body){
+    if (!body) return { x: W / 2, y: viewH };
+    var dx = body.position.x - W / 2;
+    var dy = (body.position.y - camTop) - viewH / 2;
+    if (!dx && !dy) return { x: W / 2, y: viewH };
+    var tx = dx > 0 ? (W / 2) / dx : dx < 0 ? (-W / 2) / dx : Infinity;
+    var ty = dy > 0 ? (viewH / 2) / dy : dy < 0 ? (-viewH / 2) / dy : Infinity;
+    var t = Math.min(tx, ty);
+    return { x: W / 2 + dx * t, y: viewH / 2 + dy * t };
+  }
+
+  // 完全に消えた位置から、画面中央に向かって撃墜エフェクトを発動する
+  function fireKoEffect(now, fallenBody, origin){
+    koPending = null;
+    koAt = now;
+    origin = origin || koFallbackOrigin(fallenBody);
+    // 元素材は右端を起点に左へ伸びる（ローカルの -x 方向）。
+    // その伸びる向きが「起点→画面中央」と一致するよう角度を逆算する
+    var angle = Math.atan2(-(viewH / 2 - origin.y), -(W / 2 - origin.x));
+    koEffect = { at: now, x: origin.x, y: origin.y, angle: angle };
+    shake = 7;
+    koBoom();
+    if (navigator.vibrate){ try{ navigator.vibrate([50,40,90]); }catch(e){} }
+  }
+
+  function finishGame(){
+    state = "over";
+    var cm = maxHeightPx / PX_PER_CM;
+    isNewRecord = cm > bestCm && bestCm > 0;
+    if (cm > bestCm) bestCm = cm;
+    document.getElementById("best-value").textContent = bestCm.toFixed(1) + " cm";
+    document.getElementById("result-height").textContent = cm.toFixed(1);
+    document.getElementById("result-sub").textContent = settledCount + "個";
+    document.getElementById("result-rank").textContent = "称号：" + rankFor(cm);
+    document.getElementById("new-record").hidden = !isNewRecord;
+    document.getElementById("result-title").textContent =
+      cm >= 52 ? "大崩落！" : cm >= 26 ? "崩れた…" : "あっ…";
+    var copyBtn = document.getElementById("copy-btn");
+    copyBtn.textContent = "結果をコピー";
+    document.getElementById("result-overlay").hidden = false;
+  }
+
+  /* ---------- UI ---------- */
+  var heightEl = document.getElementById("height-value");
+  var countEl = document.getElementById("count-value");
+  function updateStats(){
+    var cm = maxHeightPx / PX_PER_CM;
+    heightEl.textContent = cm.toFixed(1);
+    countEl.textContent = settledCount;
+  }
+  function updateNextPreview(){
+    if (!nextDef) return;
+    var img = document.getElementById("next-img");
+    img.src = "assets/ing/" + nextDef.id + ".png";
+    img.alt = nextDef.name;
+    img.style.transform = nextDef.imgRot
+      ? "rotate(" + nextDef.imgRot + "rad) scale(0.78)" : "";
+    document.getElementById("next-name").textContent = nextDef.name;
+  }
+  function setControlsEnabled(on){
+    document.getElementById("rot-left").disabled = !on;
+    document.getElementById("rot-right").disabled = !on;
+  }
+
+  /* ---------- 具材の描画 ---------- */
+  function rr(c, x, y, w, h, r){
+    r = Math.min(r, w/2, h/2);
+    c.beginPath();
+    c.moveTo(x+r, y);
+    c.arcTo(x+w, y, x+w, y+h, r);
+    c.arcTo(x+w, y+h, x, y+h, r);
+    c.arcTo(x, y+h, x, y, r);
+    c.arcTo(x, y, x+w, y, r);
+    c.closePath();
+  }
+  function outline(c, color){
+    c.save();
+    c.globalAlpha *= 0.38;
+    c.lineWidth = 1.4; c.strokeStyle = color; c.stroke();
+    c.restore();
+  }
+  function polyPath(c, pts){
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (var i=1;i<pts.length;i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+  }
+
+  function drawIngredientRaw(c, def){
+    var w = def.w, h = def.h;
+    c.save();
+    c.lineJoin = "round"; c.lineCap = "round";
+    switch(def.kind){
+      case "slab": {
+        rr(c, -w/2, -h/2, w, h, h/2);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.strokeStyle = def.line; c.lineWidth = 1.4; c.globalAlpha = 0.65;
+        for (var i=-1;i<=1;i++){
+          c.beginPath();
+          for (var x=-w/2+8; x<=w/2-8; x+=6){
+            var y = i*(h/4) + Math.sin(x*0.22 + i)*1.6;
+            if (x === -w/2+8) c.moveTo(x,y); else c.lineTo(x,y);
+          }
+          c.stroke();
+        }
+        c.globalAlpha = 1;
+        break;
+      }
+      case "youtiao": {
+        rr(c, -w/2, -h/2, w, h, h/2);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.strokeStyle = def.line; c.lineWidth = 2; c.globalAlpha = 0.7;
+        c.beginPath(); c.moveTo(-w/2+10, 0); c.lineTo(w/2-10, 0); c.stroke();
+        c.globalAlpha = 0.5; c.fillStyle = "#8a5518";
+        [[-30,-5],[-8,5],[14,-6],[32,4],[2,-4]].forEach(function(p){
+          c.beginPath(); c.arc(p[0], p[1], 1.8, 0, 7); c.fill();
+        });
+        c.globalAlpha = 1;
+        break;
+      }
+      case "block": {
+        rr(c, -w/2, -h/2, w, h, 6);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        rr(c, -w/2+6, -h/2+6, w-12, h-12, 4);
+        c.fillStyle = def.inner; c.fill();
+        c.globalAlpha = 0.35; c.fillStyle = def.line;
+        [[-w/4,-h/5],[w/5,h/6],[w/4,-h/4],[-w/5,h/4]].forEach(function(p){
+          c.beginPath(); c.arc(p[0], p[1], 2, 0, 7); c.fill();
+        });
+        c.globalAlpha = 1;
+        break;
+      }
+      case "youngcorn": {
+        // 先細りの軸
+        c.beginPath();
+        c.moveTo(-w/2+8, -h/2+2);
+        c.quadraticCurveTo(w/2-14, -h/2+1, w/2, 0);
+        c.quadraticCurveTo(w/2-14, h/2-1, -w/2+8, h/2-2);
+        c.quadraticCurveTo(-w/2+2, 0, -w/2+8, -h/2+2);
+        c.closePath();
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.save(); c.clip();
+        c.fillStyle = "#fbeec0"; c.strokeStyle = def.line; c.lineWidth = 1;
+        for (var kx=-3;kx<=3;kx++) for (var ky=-1;ky<=1;ky++){
+          rr(c, kx*9.5-3.6, ky*8-3.2, 7.2, 6.4, 2.6);
+          c.fill(); c.stroke();
+        }
+        c.restore();
+        // 根元の皮
+        c.fillStyle = "#6fae4e";
+        c.beginPath();
+        c.moveTo(-w/2+12, -h/2+1); c.lineTo(-w/2-2, -h/2-3); c.lineTo(-w/2+4, 0);
+        c.lineTo(-w/2-2, h/2+3); c.lineTo(-w/2+12, h/2-1);
+        c.quadraticCurveTo(-w/2+5, 0, -w/2+12, -h/2+1);
+        c.closePath(); c.fill(); outline(c, "#4c7d34");
+        break;
+      }
+      case "capsule": {
+        rr(c, -w/2, -h/2, w, h, h/2);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(-w/2+12, -h/4); c.lineTo(w/2-14, -h/4); c.stroke();
+        if (def.core){
+          c.fillStyle = def.core;
+          c.beginPath(); c.ellipse(-w/2+4, 0, 4, h/2-3.5, 0, 0, 7); c.fill();
+          c.beginPath(); c.ellipse(w/2-4, 0, 4, h/2-3.5, 0, 0, 7); c.fill();
+        }
+        if (def.cuts){
+          c.strokeStyle = def.line; c.lineWidth = 2.4;
+          [-w/4, 0, w/4].forEach(function(x){
+            c.beginPath(); c.moveTo(x-4, -h/2+3); c.lineTo(x+4, h/2-3); c.stroke();
+          });
+        }
+        break;
+      }
+      case "oval": {
+        c.beginPath(); c.ellipse(0, 0, w/2, h/2, 0, 0, 7);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.beginPath(); c.ellipse(0, 0, w/2-7, h/2-6, 0, 0, 7);
+        c.strokeStyle = def.line; c.lineWidth = 1.5; c.globalAlpha = 0.6; c.stroke();
+        c.globalAlpha = 1;
+        break;
+      }
+      case "ika": {
+        rr(c, -w/2, -h/2, w, h, 8);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.save(); rr(c, -w/2, -h/2, w, h, 8); c.clip();
+        c.strokeStyle = def.line; c.lineWidth = 1.4; c.globalAlpha = 0.75;
+        for (var d=-w; d<w; d+=10){
+          c.beginPath(); c.moveTo(d, -h/2); c.lineTo(d+h, h/2); c.stroke();
+          c.beginPath(); c.moveTo(d+h, -h/2); c.lineTo(d, h/2); c.stroke();
+        }
+        c.restore(); c.globalAlpha = 1;
+        break;
+      }
+      case "lotus": {
+        c.beginPath(); c.ellipse(0, 0, w/2, h/2, 0, 0, 7);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.fillStyle = "#e2c491";
+        c.beginPath(); c.ellipse(0, 0, 4.5, 3, 0, 0, 7); c.fill();
+        for (var i=0;i<7;i++){
+          var a = i/7*Math.PI*2;
+          c.beginPath();
+          c.ellipse(Math.cos(a)*w*0.28, Math.sin(a)*h*0.28, 7, 4, a, 0, 7);
+          c.fill();
+        }
+        break;
+      }
+      case "egg": {
+        c.beginPath(); c.ellipse(0, 1, def.r-1, def.r, 0, 0, 7);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.fillStyle = "rgba(255,255,255,.9)";
+        c.beginPath(); c.ellipse(-5, -7, 4, 6, -0.4, 0, 7); c.fill();
+        break;
+      }
+      case "ball": {
+        c.beginPath(); c.arc(0, 0, def.r, 0, 7);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.save();
+        c.beginPath(); c.arc(0, 0, def.r-1.5, 0, 7); c.clip();
+        c.strokeStyle = def.swirl; c.lineWidth = 6; c.globalAlpha = 0.9;
+        c.beginPath(); c.arc(-def.r*0.7, -def.r*0.4, def.r*0.85, 0.3, 2.4); c.stroke();
+        c.beginPath(); c.arc(def.r*0.75, def.r*0.55, def.r*0.8, 3.4, 5.6); c.stroke();
+        c.restore(); c.globalAlpha = 1;
+        c.fillStyle = "rgba(255,255,255,.75)";
+        c.beginPath(); c.ellipse(-def.r*0.38, -def.r*0.45, 5, 3.4, -0.7, 0, 7); c.fill();
+        break;
+      }
+      case "meat": {
+        c.beginPath(); c.arc(0, 0, def.r, 0, 7);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.strokeStyle = "#fdf0e8"; c.lineWidth = 5;
+        c.beginPath();
+        for (var t=0; t<Math.PI*4.6; t+=0.25){
+          var rad = 3 + t*1.55;
+          var x = Math.cos(t)*rad, y = Math.sin(t)*rad;
+          if (t===0) c.moveTo(x,y); else c.lineTo(x,y);
+        }
+        c.stroke();
+        c.strokeStyle = def.line; c.lineWidth = 1.6; c.globalAlpha = 0.55;
+        c.beginPath(); c.arc(0, 0, def.r-7, 0, 7); c.stroke();
+        c.globalAlpha = 1;
+        break;
+      }
+      case "shiitake": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = "#8a5a34"; c.fill(); outline(c, "#5f3b1e");
+        c.save(); polyPath(c, def.localPoints); c.clip();
+        c.fillStyle = "#a97a48";
+        c.beginPath(); c.ellipse(0, -12, 30, 13, 0, 0, 7); c.fill();
+        c.fillStyle = "#f0dfc2";
+        c.fillRect(-34, 7, 68, 12);
+        c.strokeStyle = "#c9a878"; c.lineWidth = 1.3;
+        for (var gx=-28; gx<=28; gx+=7){
+          c.beginPath(); c.moveTo(gx, 8); c.lineTo(gx, 17); c.stroke();
+        }
+        c.fillStyle = "#e8d3ae";
+        rr(c, -6, 4, 12, 14, 4); c.fill();
+        c.restore();
+        polyPath(c, def.localPoints); outline(c, "#5f3b1e");
+        break;
+      }
+      case "hakusai": {
+        // 白菜の葉を数枚、扇状に重ねる（ブロックにしない）
+        [-0.72, 0.72, 0].forEach(function(a, idx){
+          c.save();
+          c.translate(0, h/2 - 4);
+          c.rotate(a);
+          var lw = w * (idx === 2 ? 0.52 : 0.48), lh = h * (idx === 2 ? 1.02 : 0.94);
+          // 白い茎
+          c.fillStyle = "#f2f6e2";
+          c.beginPath();
+          c.moveTo(-lw*0.16, 2); c.lineTo(lw*0.16, 2);
+          c.lineTo(lw*0.10, -lh*0.34); c.lineTo(-lw*0.10, -lh*0.34);
+          c.closePath(); c.fill(); outline(c, "#b9c98e");
+          // 葉身
+          c.beginPath();
+          c.moveTo(0, -lh);
+          c.quadraticCurveTo(lw*0.58, -lh*0.72, lw*0.46, -lh*0.34);
+          c.quadraticCurveTo(lw*0.30, -lh*0.16, 0, -lh*0.18);
+          c.quadraticCurveTo(-lw*0.30, -lh*0.16, -lw*0.46, -lh*0.34);
+          c.quadraticCurveTo(-lw*0.58, -lh*0.72, 0, -lh);
+          c.closePath();
+          c.fillStyle = idx === 2 ? "#b7dd8c" : "#a8cc7a"; c.fill();
+          outline(c, "#7fa653");
+          c.strokeStyle = "rgba(244,247,226,.9)"; c.lineWidth = 2.4;
+          c.beginPath(); c.moveTo(0, -lh*0.16); c.quadraticCurveTo(2, -lh*0.55, 0, -lh*0.9); c.stroke();
+          c.lineWidth = 1.4;
+          [-0.55, -0.72].forEach(function(t){
+            c.beginPath(); c.moveTo(0, lh*t);
+            c.quadraticCurveTo(lw*0.22, lh*t - 5, lw*0.36, lh*t - 11); c.stroke();
+            c.beginPath(); c.moveTo(0, lh*t);
+            c.quadraticCurveTo(-lw*0.22, lh*t - 5, -lw*0.36, lh*t - 11); c.stroke();
+          });
+          c.restore();
+        });
+        break;
+      }
+      case "leaf": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = def.leaf; c.fill(); outline(c, def.leafDark);
+        c.save(); polyPath(c, def.localPoints); c.clip();
+        c.fillStyle = def.stem;
+        c.beginPath();
+        c.moveTo(-6, h/2); c.lineTo(-3, -h/4); c.lineTo(3, -h/4); c.lineTo(6, h/2);
+        c.closePath(); c.fill();
+        c.strokeStyle = def.leafDark; c.lineWidth = 1.6; c.globalAlpha = 0.7;
+        for (var vi=-2; vi<=2; vi++){
+          if (!vi) continue;
+          c.beginPath();
+          c.moveTo(0, vi*h/6);
+          c.quadraticCurveTo(vi*7, vi*h/6 - 6, vi*11, vi*h/6 - 13);
+          c.stroke();
+        }
+        c.restore(); c.globalAlpha = 1;
+        polyPath(c, def.localPoints); outline(c, def.leafDark);
+        break;
+      }
+      case "kikurage": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = def.fill || "#4a2c20"; c.fill(); outline(c, def.line || "#2c1a12");
+        c.strokeStyle = def.hi || "#8a5f49"; c.lineWidth = 2.4; c.globalAlpha = 0.85;
+        c.beginPath(); c.moveTo(-20, 4); c.quadraticCurveTo(-6, -10, 8, 0); c.stroke();
+        c.beginPath(); c.moveTo(-8, 12); c.quadraticCurveTo(6, 2, 20, 8); c.stroke();
+        c.globalAlpha = 1;
+        break;
+      }
+      case "enoki": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = "#f7efdb"; c.fill(); outline(c, "#cbb489");
+        c.strokeStyle = "#dcc9a0"; c.lineWidth = 2;
+        for (var si=-3; si<=3; si++){
+          c.beginPath();
+          c.moveTo(si*2, h/2-3);
+          c.quadraticCurveTo(si*5, 0, si*7.5, -h/2+9);
+          c.stroke();
+          c.fillStyle = "#e8c98f";
+          c.beginPath(); c.ellipse(si*7.5, -h/2+7, 4.6, 3.6, 0, 0, 7); c.fill();
+          c.strokeStyle = "#c4a35c"; c.lineWidth = 1.1; c.stroke();
+          c.strokeStyle = "#dcc9a0"; c.lineWidth = 2;
+        }
+        break;
+      }
+      case "shrimp": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = "#f49b7a"; c.fill(); outline(c, "#c96a48");
+        c.save(); polyPath(c, def.localPoints); c.clip();
+        c.strokeStyle = "#fff0e2"; c.lineWidth = 4.5;
+        [-16,-4,8,19].forEach(function(x){
+          c.beginPath(); c.moveTo(x, -24); c.quadraticCurveTo(x+7, 0, x, 24); c.stroke();
+        });
+        c.fillStyle = "#e4573d";
+        c.beginPath();
+        c.moveTo(16, 14); c.lineTo(30, 22); c.lineTo(20, 26); c.lineTo(28, 30); c.lineTo(12, 24);
+        c.closePath(); c.fill();
+        c.restore();
+        polyPath(c, def.localPoints); outline(c, "#c96a48");
+        break;
+      }
+      case "rainbow": {
+        // 長い虹団子（彩虹巻）：白地にオレンジの斜め螺旋ストライプ
+        rr(c, -w/2, -h/2, w, h, h/2);
+        c.fillStyle = "#fdf6e9"; c.fill(); outline(c, "#d8a37e");
+        c.save();
+        rr(c, -w/2, -h/2, w, h, h/2); c.clip();
+        c.strokeStyle = "#f07d24"; c.lineWidth = 7;
+        for (var sx = -w/2 - h; sx < w/2 + h; sx += 16){
+          c.beginPath(); c.moveTo(sx, h/2 + 2); c.lineTo(sx + h, -h/2 - 2); c.stroke();
+        }
+        c.restore();
+        rr(c, -w/2, -h/2, w, h, h/2); outline(c, "#d8a37e");
+        break;
+      }
+      case "takenoko": {
+        // ヒメタケノコ二本をXにクロス
+        [-def.cross, def.cross].forEach(function(a){
+          c.save(); c.rotate(a);
+          rr(c, -def.len/2, -def.thick/2, def.len, def.thick, def.thick/2);
+          c.fillStyle = "#8fc94e"; c.fill(); outline(c, "#5d8f2e");
+          c.save();
+          rr(c, -def.len/2, -def.thick/2, def.len, def.thick, def.thick/2); c.clip();
+          c.strokeStyle = "#eef6d8"; c.lineWidth = 2.4;
+          for (var nx = -def.len/2 + 14; nx < def.len/2; nx += 16){
+            c.beginPath(); c.moveTo(nx, -def.thick/2); c.lineTo(nx, def.thick/2); c.stroke();
+          }
+          c.restore();
+          c.restore();
+        });
+        break;
+      }
+      case "maitake": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = "#8a6f56"; c.fill(); outline(c, "#5f4a36");
+        c.save(); polyPath(c, def.localPoints); c.clip();
+        var frills = [[-22,-8,15],[0,-14,17],[22,-8,15],[-13,2,14],[13,2,14],[0,6,15]];
+        frills.forEach(function(f, idx){
+          c.fillStyle = idx % 2 ? "#b59a7d" : "#6e5741";
+          c.beginPath(); c.ellipse(f[0], f[1], f[2], f[2]*0.62, f[0]*0.02, 0, 7); c.fill();
+        });
+        c.fillStyle = "#f0e2c8";
+        c.beginPath();
+        c.moveTo(-9, 25); c.lineTo(-5, 8); c.lineTo(5, 8); c.lineTo(9, 25);
+        c.closePath(); c.fill();
+        c.restore();
+        polyPath(c, def.localPoints); outline(c, "#5f4a36");
+        break;
+      }
+      case "yuba": {
+        rr(c, -w/2, -h/2, w, h, 8);
+        c.fillStyle = def.fill; c.fill(); outline(c, def.line);
+        c.strokeStyle = def.line; c.lineWidth = 1.5; c.globalAlpha = 0.75;
+        [-h/5, h/5].forEach(function(yy){
+          c.beginPath();
+          for (var x=-w/2+7; x<=w/2-7; x+=6){
+            var y2 = yy + Math.sin(x*0.18 + yy)*1.4;
+            if (x === -w/2+7) c.moveTo(x, y2); else c.lineTo(x, y2);
+          }
+          c.stroke();
+        });
+        c.globalAlpha = 1;
+        c.fillStyle = "#efd9a4";
+        rr(c, -w/2+4, -h/2+2.5, w*0.34, h-5, 5); c.fill();
+        c.strokeStyle = def.line; c.lineWidth = 1.4; c.stroke();
+        break;
+      }
+      case "honey": {
+        polyPath(c, def.localPoints);
+        c.fillStyle = "#e9c893"; c.fill(); outline(c, "#b98f4e");
+        c.save(); polyPath(c, def.localPoints); c.clip();
+        c.strokeStyle = "#b98f4e"; c.lineWidth = 1.6;
+        for (var hx=-2;hx<=2;hx++) for (var hy=-2;hy<=2;hy++){
+          var px = hx*13 + (hy%2 ? 6.5 : 0), py = hy*11.5;
+          c.beginPath();
+          for (var k=0;k<6;k++){
+            var aa = k/6*Math.PI*2 + 0.52;
+            var vx = px + Math.cos(aa)*6.4, vy = py + Math.sin(aa)*6.4;
+            if (k===0) c.moveTo(vx,vy); else c.lineTo(vx,vy);
+          }
+          c.closePath(); c.stroke();
+        }
+        c.restore();
+        polyPath(c, def.localPoints); outline(c, "#b98f4e");
+        break;
+      }
+      default: {
+        rr(c, -w/2, -h/2, w, h, 6);
+        c.fillStyle = def.fill || "#eee"; c.fill(); outline(c, def.line || "#999");
+      }
+    }
+    c.restore();
+  }
+
+
+  var spriteCache = {};
+  function ingredientSprite(def){
+    if (spriteCache[def.id]) return spriteCache[def.id];
+    var pad = 16, SS = 3;
+    var cv = document.createElement("canvas");
+    cv.width = Math.round((def.w + pad * 2) * SS);
+    cv.height = Math.round((def.h + pad * 2) * SS);
+    var c = cv.getContext("2d");
+    c.scale(SS, SS);
+    c.translate(def.w / 2 + pad, def.h / 2 + pad);
+    drawIngredientRaw(c, def);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-atop";
+    var g = c.createLinearGradient(0, 0, 0, cv.height);
+    g.addColorStop(0, "rgba(255,255,255,0.30)");
+    g.addColorStop(0.38, "rgba(255,255,255,0.04)");
+    g.addColorStop(0.72, "rgba(90,45,10,0.05)");
+    g.addColorStop(1, "rgba(70,32,5,0.20)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, cv.width, cv.height);
+    var rg = c.createRadialGradient(
+      cv.width * 0.34, cv.height * 0.2, 2,
+      cv.width * 0.34, cv.height * 0.2, cv.width * 0.55);
+    rg.addColorStop(0, "rgba(255,255,255,0.20)");
+    rg.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = rg;
+    c.fillRect(0, 0, cv.width, cv.height);
+    var seed = 7;
+    for (var i = 0; i < def.id.length; i++) seed = seed * 31 + def.id.charCodeAt(i);
+    function rnd(){
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    }
+    var n = Math.round(def.w * def.h / 55);
+    for (var k = 0; k < n; k++){
+      c.fillStyle = rnd() > 0.5 ? "rgba(255,250,235,0.10)" : "rgba(80,45,15,0.08)";
+      c.beginPath();
+      c.arc(rnd() * cv.width, rnd() * cv.height, (0.5 + rnd() * 1.2) * SS * 0.6, 0, 7);
+      c.fill();
+    }
+    c.globalCompositeOperation = "source-over";
+    var sp = { cv: cv, pad: pad };
+    spriteCache[def.id] = sp;
+    return sp;
+  }
+  function drawIngredient(c, def){
+    var im = ingImages[def.id];
+    var dw = Math.min(150, def.dw || def.w), dh = Math.min(150, def.dh || def.h);
+    if (im && im.complete && im.naturalWidth){
+      if (def.imgRot){
+        c.save();
+        c.rotate(def.imgRot);
+        c.drawImage(im, -dh/2, -dw/2, dh, dw);
+        c.restore();
+      } else {
+        c.drawImage(im, -dw/2, -dh/2, dw, dh);
+      }
+      return;
+    }
+    var sp = ingredientSprite(def);
+    c.drawImage(sp.cv,
+      -def.w / 2 - sp.pad, -def.h / 2 - sp.pad,
+      def.w + sp.pad * 2, def.h + sp.pad * 2);
+  }
+
+  /* ---------- 背景・丼の描画 ---------- */
+  function drawScene(now){
+    var cssW = canvas.clientWidth;
+    var dpr = canvas.width / cssW;
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+
+    var wall = ctx.createLinearGradient(0, 0, 0, viewH);
+    wall.addColorStop(0, "#FFFBE3");
+    wall.addColorStop(1, "#FFF3CF");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, viewH);
+    var vig = ctx.createRadialGradient(W/2, viewH*0.42, viewH*0.3, W/2, viewH*0.5, viewH*0.95);
+    vig.addColorStop(0, "rgba(210,150,70,0)");
+    vig.addColorStop(1, "rgba(210,150,70,0.13)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, viewH);
+
+    ctx.save();
+    var shX = shake ? (Math.random()-0.5) * shake : 0;
+    var shY = shake ? (Math.random()-0.5) * shake : 0;
+    ctx.translate(shX, shY - camTop);
+
+    drawRuler();
+    drawBowlBack(now);
+
+    if (state === "aiming"){
+      var gy = spawnY();
+      var targetY = highestY();
+      ctx.strokeStyle = "rgba(228,110,30,.45)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath();
+      ctx.moveTo(aimX, gy + currentDef.h/2 + 4);
+      ctx.lineTo(aimX, targetY - 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255,142,51,.22)";
+      ctx.beginPath();
+      ctx.ellipse(aimX, targetY - 1, Math.min(34, currentDef.w/2), 5, 0, 0, 7);
+      ctx.fill();
+    }
+
+    var wobAge = (now - stackWobbleAt) / 1000;
+    var wobDecay = wobAge < 1.4 ? Math.exp(-wobAge * 3.1) : 0;
+    function drawBodies(spilled){
+      for (var bi = 0; bi < bodies.length; bi++){
+        var b = bodies[bi];
+        // こぼれて器より下へ行った具材は器の手前に描き、落ちていくのが見えるようにする
+        if ((b.position.y > 14) !== spilled) continue;
+        var hf = Math.max(0, Math.min(1, (SOUP_Y - b.position.y) / 280));
+        var offX = Math.sin(wobAge * 21) * 6.5 * stackWobbleAmp * wobDecay * hf;
+        var extraRot = Math.sin(wobAge * 21 + 0.6) * 0.032 * stackWobbleAmp * wobDecay * hf;
+        var sq = Math.max(-0.05, Math.min(0.18, b.plugin.squash || 0));
+        ctx.save();
+        ctx.translate(b.position.x + offX, b.position.y);
+        ctx.rotate(b.angle + extraRot);
+        ctx.scale(1 + sq * 0.65, 1 - sq);
+        ctx.shadowColor = "rgba(90,45,10,.28)";
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 4;
+        drawIngredient(ctx, b.plugin.def);
+        ctx.restore();
+      }
+    }
+    drawBodies(false);
+
+    drawBowlFront(now);
+    drawBodies(true);
+
+    if (state === "aiming"){
+      var bob = Math.sin(now * 0.0032) * 2;
+      var sway = Math.sin(now * 0.0021) * 0.015;
+      var t = Math.max(0, Math.min(1, (now - spawnAt) / 240));
+      var pop = 0.55 + 0.45 * (1 - Math.pow(1 - t, 3)) + Math.sin(t * Math.PI) * 0.08;
+      ctx.save();
+      ctx.translate(aimX, spawnY() + bob);
+      ctx.rotate(angle + sway);
+      ctx.scale(pop, pop);
+      ctx.shadowColor = "rgba(90,45,10,.32)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 6;
+      drawIngredient(ctx, currentDef);
+      ctx.restore();
+    }
+
+    if (maxHeightPx > 40){
+      var hy = SOUP_Y - maxHeightPx;
+      ctx.strokeStyle = "rgba(228,110,30,.65)";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(6, hy); ctx.lineTo(W - 44, hy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#C65A17";
+      ctx.font = "900 12px 'Zen Maru Gothic', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText((maxHeightPx / PX_PER_CM).toFixed(1) + "cm", 9, hy - 6);
+    }
+
+    ctx.restore();
+
+    drawKoEffect(now);
+  }
+
+  // スマブラ撃墜風エフェクト（画面座標で描く。カメラに追従しない）
+  function drawKoEffect(now){
+    if (!koEffect) return;
+    var age = now - koEffect.at;
+    var DUR = 980;
+    if (age < 0 || age > DUR){ if (age > DUR) koEffect = null; return; }
+    // 撃墜直後の閃光
+    if (age < 200){
+      ctx.fillStyle = "rgba(255,238,214," + (0.6 * (1 - age / 200)) + ")";
+      ctx.fillRect(0, 0, W, viewH);
+    }
+    if (!koImage.complete || !koImage.naturalWidth) return;
+    var COLS = 6, FRAMES = 36;
+    var fw = koImage.naturalWidth / COLS;
+    var fh = koImage.naturalHeight / COLS;
+    var idx = Math.min(FRAMES - 1, Math.floor(age / DUR * FRAMES));
+    var sx = (idx % COLS) * fw, sy = Math.floor(idx / COLS) * fh;
+    // 元素材は右端を起点に左へ伸びる爆発。起点を具材が消えた位置に置き、
+    // 画面中央へ向かう角度に回す。長さは中央を越える分を最低限確保する
+    var toCenter = Math.hypot(W / 2 - koEffect.x, viewH / 2 - koEffect.y);
+    var dw = Math.max(W * 1.18, Math.min(viewH * 0.75, W * 1.32), toCenter * 1.25);
+    var dh = dw * fh / fw;
+    ctx.save();
+    ctx.translate(koEffect.x, koEffect.y);
+    ctx.rotate(koEffect.angle);
+    ctx.drawImage(koImage, sx, sy, fw, fh, -dw, -dh / 2, dw, dh);
+    ctx.restore();
+  }
+
+  function drawRuler(){
+    ctx.font = "700 10px 'Zen Maru Gothic', sans-serif";
+    ctx.textAlign = "right";
+    var maxCm = Math.ceil((-camTop + 40) / PX_PER_CM);
+    for (var cm = 0; cm <= maxCm; cm += 5){
+      var y = SOUP_Y - cm * PX_PER_CM;
+      if (y > camTop + viewH + 10) continue;
+      var major = cm % 10 === 0;
+      // 横メモリの不透明度は従来比30%下げ（0.55→0.385、0.28→0.196、数字0.75→0.525）
+      ctx.strokeStyle = "rgba(150,95,45," + (major ? 0.385 : 0.196) + ")";
+      ctx.lineWidth = major ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(W - (major ? 26 : 17), y);
+      ctx.lineTo(W - 6, y);
+      ctx.stroke();
+      if (major && cm > 0){
+        ctx.fillStyle = "rgba(150,95,45,.525)";
+        ctx.fillText(cm + "", W - 29, y + 3.5);
+      }
+    }
+  }
+
+  function drawBowlBack(now){
+    // 器の上端（湯気はその少し上）が画面下端を越えるまでは描き続ける。
+    // 積み上がってカメラが上がっても、器はギリギリまで画面に残す
+    if (camTop + viewH < -80) return;
+    // テーブルなし。器の下に離れた柔らかい影だけ置いて、浮いているように見せる
+    var glow = ctx.createRadialGradient(CX, 18, 20, CX, 18, 185);
+    glow.addColorStop(0, "rgba(255,183,92,.20)");
+    glow.addColorStop(1, "rgba(255,183,92,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(CX - 215, -195, 430, 430);
+    var floatPulse = 1 + Math.sin(now * 0.0016) * 0.035;
+    ctx.save();
+    ctx.translate(CX, TABLE_Y + 38);
+    ctx.scale(floatPulse, 0.12 * floatPulse);
+    var shadow = ctx.createRadialGradient(0, 0, 10, 0, 0, 142);
+    shadow.addColorStop(0, "rgba(110,62,18,.24)");
+    shadow.addColorStop(0.55, "rgba(110,62,18,.12)");
+    shadow.addColorStop(1, "rgba(110,62,18,0)");
+    ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.arc(0, 0, 142, 0, 7); ctx.fill();
+    ctx.restore();
+
+    // 器そのもの（添付画像）。具材より先に全体を置く
+    var r = bowlRect();
+    ctx.save();
+    ctx.translate(CX, TABLE_Y - 2);
+    ctx.rotate(bowlAngle);
+    ctx.translate(-CX, -(TABLE_Y - 2));
+    if (r) ctx.drawImage(bowlImage, r.x, r.y, r.w, r.h);
+
+    // 着地の波紋（スープ面の上、具材の下）
+    if (r){
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(CX, r.soupY, r.soupRx, r.soupRy, 0, 0, 7);
+      ctx.clip();
+      ripples.forEach(function(rp){
+        var age = (now - rp.at) / 1000;
+        if (age < 0 || age > 0.95) return;
+        var rr2 = 16 + age * 78;
+        ctx.strokeStyle = "rgba(255,205,140," + ((1 - age / 0.95) * 0.55 * rp.s) + ")";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, r.soupY + 2, rr2, rr2 * 0.08, 0, 0, 7);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 湯気：太いぼかし＋細い芯で柔らかく
+    ctx.lineCap = "round";
+    for (var s2 = 0; s2 < 4; s2++){
+      var sx = CX - 73 + s2 * 48.6;
+      var phase = now * 0.0016 + s2 * 1.9;
+      var steamA = 0.10 + 0.06 * Math.sin(phase);
+      [[11, steamA * 0.55], [5.5, steamA], [2.2, steamA * 1.5]].forEach(function(pass){
+        ctx.strokeStyle = "rgba(205,185,165," + pass[1] + ")";
+        ctx.lineWidth = pass[0];
+        ctx.beginPath();
+        ctx.moveTo(sx, SOUP_Y - 10);
+        ctx.bezierCurveTo(
+          sx + Math.sin(phase) * 9, SOUP_Y - 32,
+          sx - Math.sin(phase + 1) * 9, SOUP_Y - 50,
+          sx + Math.sin(phase + 2) * 7, SOUP_Y - 70
+        );
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawBowlFront(now){
+    var r = bowlRect();
+    if (!r) return;
+    // 器の上端が画面下端を越えるまでは手前側も描き続ける
+    if (camTop + viewH < r.y) return;
+    // 同じ器画像の手前側（スープの手前際から下）だけを具材の上に重ね、
+    // 具材が器の中に入っているように見せる。画像は描き直さない
+    ctx.save();
+    ctx.translate(CX, TABLE_Y - 2);
+    ctx.rotate(bowlAngle);
+    ctx.translate(-CX, -(TABLE_Y - 2));
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.rimY);
+    ctx.lineTo(CX - r.soupRx, r.soupY);
+    ctx.ellipse(CX, r.soupY, r.soupRx, r.soupRy, 0, Math.PI, 0, true);
+    ctx.lineTo(r.x + r.w, r.rimY);
+    ctx.lineTo(r.x + r.w, r.y + r.h + 4);
+    ctx.lineTo(r.x, r.y + r.h + 4);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(bowlImage, r.x, r.y, r.w, r.h);
+    ctx.restore();
+  }
+
+  /* ---------- サイズ ---------- */
+  function resize(){
+    var rect = stage.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    scale = rect.width / W;
+    viewH = rect.height / scale;
+  }
+  window.addEventListener("resize", resize);
+
+  /* ---------- 入力 ---------- */
+  function pointerToWorldX(e){
+    var rect = canvas.getBoundingClientRect();
+    return (e.clientX - rect.left) / rect.width * W;
+  }
+  var dragging = false;
+  var activePointer = null;
+  canvas.addEventListener("pointerdown", function(e){
+    ensureAudio();
+    if (state !== "aiming" || activePointer !== null) return;
+    activePointer = e.pointerId;
+    dragging = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+    aimTargetX = clampAim(pointerToWorldX(e));
+  });
+  canvas.addEventListener("pointermove", function(e){
+    if (!dragging || e.pointerId !== activePointer || state !== "aiming") return;
+    aimTargetX = clampAim(pointerToWorldX(e));
+  });
+  canvas.addEventListener("pointerup", function(e){
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    dragging = false;
+    if (state === "aiming") dropPiece();
+  });
+  canvas.addEventListener("pointercancel", function(e){
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    dragging = false;
+  });
+  function clampAim(x){ return Math.max(38, Math.min(W - 38, x)); }
+
+  function rotate(dir){
+    if (state !== "aiming") return;
+    ensureAudio();
+    angleTarget += dir * Math.PI / 12;
+    tone(700, 0.05, 0.02, "sine");
+  }
+  // タップした瞬間に回す（click待ちにしない）。直後のclickは二重回転を防ぐため無視する
+  var lastRotPointerAt = 0;
+  function bindRotate(id, dir){
+    var btn = document.getElementById(id);
+    btn.addEventListener("pointerdown", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      lastRotPointerAt = performance.now();
+      rotate(dir);
+    });
+    btn.addEventListener("click", function(){
+      if (performance.now() - lastRotPointerAt < 600) return;
+      rotate(dir);
+    });
+  }
+  bindRotate("rot-left", -1);
+  bindRotate("rot-right", 1);
+
+  window.addEventListener("keydown", function(e){
+    if (listOpen){
+      if (e.code === "Escape") closeList();
+      return;
+    }
+    if (e.repeat && e.code === "Space") return;
+    keys[e.code] = true;
+    if (state === "over" && (e.code === "Space" || e.code === "Enter")){
+      e.preventDefault(); retry(); return;
+    }
+    if (state === "aiming" && (e.code === "ArrowLeft" || e.code === "KeyA")) aimTargetX = clampAim(aimTargetX - 14);
+    if (state === "aiming" && (e.code === "ArrowRight" || e.code === "KeyD")) aimTargetX = clampAim(aimTargetX + 14);
+    if (e.code === "KeyQ" || e.code === "ArrowUp") rotate(-1);
+    if (e.code === "KeyE") rotate(1);
+    if (e.code === "Space" || e.code === "ArrowDown"){
+      e.preventDefault(); dropPiece();
+    }
+  });
+  window.addEventListener("keyup", function(e){ keys[e.code] = false; });
+
+  function retry(){
+    ensureAudio();
+    document.getElementById("result-overlay").hidden = true;
+    resetGame(false);
+  }
+  document.getElementById("retry-btn").addEventListener("click", retry);
+  document.getElementById("sound-btn").addEventListener("click", function(){
+    soundOn = !soundOn;
+    this.classList.toggle("off", !soundOn);
+    this.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    if (soundOn) ensureAudio();
+    this.blur(); // スペースで落とす時にボタンが再押しされないように
+  });
+  document.getElementById("ko-btn").addEventListener("click", function(){
+    koOn = !koOn;
+    this.classList.toggle("off", !koOn);
+    this.setAttribute("aria-pressed", koOn ? "true" : "false");
+    if (!koOn){
+      // 発動待ち・表示中の撃墜も止める（結果表示も待たせない）
+      koPending = null;
+      koEffect = null;
+      koAt = -1000000000;
+    }
+    this.blur(); // スペースで落とす時にボタンが再押しされないように
+  });
+  document.getElementById("copy-btn").addEventListener("click", function(){
+    var cm = (maxHeightPx / PX_PER_CM).toFixed(1);
+    var text = "麻辣湯タワーで高さ" + cm + "cmまで積んだ（" + settledCount +
+      "個）。称号は「" + rankFor(parseFloat(cm)) + "」。";
+    var btn = this;
+    function done(){ btn.textContent = "コピーした！"; }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){}
+      document.body.removeChild(ta);
+    }
+  });
+
+  /* ---------- 具材一覧 ---------- */
+  var listOpen = false;
+  var listOpenedAt = 0;
+  (function buildIngredientList(){
+    var grid = document.getElementById("ing-grid");
+    document.getElementById("list-count").textContent = "全" + DEFS.length + "種";
+    DEFS.forEach(function(def){
+      var cell = document.createElement("div");
+      cell.className = "ing-cell";
+      var img = document.createElement("img");
+      img.src = "assets/ing/" + def.id + ".png";
+      img.alt = def.name;
+      if (def.imgRot) img.style.transform = "rotate(" + def.imgRot + "rad)";
+      var name = document.createElement("div");
+      name.className = "ing-name";
+      name.textContent = def.name;
+      cell.appendChild(img);
+      cell.appendChild(name);
+      grid.appendChild(cell);
+    });
+  })();
+  function openList(){
+    if (listOpen) return;
+    listOpen = true;
+    listOpenedAt = performance.now();
+    document.getElementById("list-overlay").hidden = false;
+  }
+  function closeList(){
+    if (!listOpen) return;
+    listOpen = false;
+    document.getElementById("list-overlay").hidden = true;
+    // 開いていた時間ぶん、判定用の時刻をずらして一時停止扱いにする
+    var paused = performance.now() - listOpenedAt;
+    spawnAt += paused;
+    dropAt += paused;
+    collapseAt += paused;
+    if (koEffect) koEffect.at += paused;
+    if (koPending) koPending.since += paused;
+    if (koAt > 0) koAt += paused;
+    stackWobbleAt += paused;
+  }
+  document.getElementById("list-btn").addEventListener("click", openList);
+  document.getElementById("list-close").addEventListener("click", closeList);
+  document.getElementById("list-back").addEventListener("click", closeList);
+  document.getElementById("list-overlay").addEventListener("click", function(e){
+    if (e.target === this) closeList();
+  });
+
+  /* ---------- メインループ ---------- */
+  var lastTime = performance.now();
+  var accumulator = 0;
+  var STEP = 1000 / 60;
+
+  function frame(now){
+    requestAnimationFrame(frame);
+    var dt = Math.max(0, Math.min(100, now - lastTime));
+    lastTime = now;
+
+    // 具材一覧を開いている間は止める
+    if (listOpen){
+      drawScene(now);
+      return;
+    }
+
+    // キーボード移動
+    if (state === "aiming"){
+      var speed = 0.32 * dt;
+      if (keys["ArrowLeft"] || keys["KeyA"]) aimTargetX = clampAim(aimTargetX - speed);
+      if (keys["ArrowRight"] || keys["KeyD"]) aimTargetX = clampAim(aimTargetX + speed);
+    }
+    aimX += (aimTargetX - aimX) * Math.min(1, dt * (dragging ? 0.042 : 0.02));
+    aimX = clampAim(aimX);
+    angle += (angleTarget - angle) * Math.min(1, dt * 0.018);
+
+    var dtSec = Math.min(0.05, dt / 1000);
+    bowlVel += (-150 * bowlAngle - 9 * bowlVel) * dtSec;
+    bowlVel = Math.max(-1, Math.min(1, bowlVel));
+    bowlAngle = Math.max(-0.06, Math.min(0.06, bowlAngle + bowlVel * dtSec));
+    for (var sqI = 0; sqI < bodies.length; sqI++){
+      var sqB = bodies[sqI];
+      sqB.plugin.squashVel = (sqB.plugin.squashVel || 0) +
+        (-190 * (sqB.plugin.squash || 0) - 10 * (sqB.plugin.squashVel || 0)) * dtSec;
+      sqB.plugin.squashVel = Math.max(-3, Math.min(3, sqB.plugin.squashVel));
+      sqB.plugin.squash = Math.max(-0.08, Math.min(0.22,
+        (sqB.plugin.squash || 0) + sqB.plugin.squashVel * dtSec));
+    }
+    ripples = ripples.filter(function(rp){ return now - rp.at < 1000; });
+
+    // 物理（撃墜発動の直後は一瞬止めるヒットストップ）
+    if (state !== "title" && !(state === "collapsing" && now - koAt >= 0 && now - koAt < 130)){
+      accumulator += dt;
+      var steps = 0;
+      while (accumulator >= STEP && steps < 4){
+        Matter.Engine.update(engine, STEP);
+        accumulator -= STEP;
+        steps++;
+      }
+      if (steps === 4) accumulator = 0;
+    }
+
+    for (var vI = 0; vI < bodies.length; vI++){
+      var vB = bodies[vI];
+      if (vB.speed > 28){
+        Matter.Body.setVelocity(vB, {
+          x: vB.velocity.x * 28 / vB.speed,
+          y: vB.velocity.y * 28 / vB.speed
+        });
+      }
+    }
+
+    // 高さ更新
+    if (bodies.length){
+      var top = highestY();
+      var hPx = Math.max(0, SOUP_Y - top);
+      if (hPx > maxHeightPx){
+        maxHeightPx = hPx;
+        updateStats();
+      }
+    }
+
+    // 落下判定
+    if (state === "aiming" || state === "falling"){
+      for (var i = 0; i < bodies.length; i++){
+        var b = bodies[i];
+        var fallen = (b.plugin.landed && b.position.y > 14) || b.position.y > TABLE_Y + 22;
+        var outSide = (b.position.x < -30 || b.position.x > W + 30) && b.position.y > -60;
+        if (fallen || outSide){ startCollapse(b); break; }
+      }
+    }
+
+    // 撃墜エフェクト：落ちた具材が画面から完全に消えたら、
+    // その消えた位置から画面中央へ向けて発動する。
+    // 壁を滑り降りる途中で見切れないよう、時間切れは長めに取る
+    // （引っかかって消えない場合だけ、縁へ投影した位置から発動する）
+    if (state === "collapsing" && koPending){
+      if (!koOn){
+        koPending = null;
+      } else {
+        var koBody = koPending.body;
+        var koOrigin = koExitOrigin(koBody);
+        if (koOrigin){
+          fireKoEffect(now, koBody, koOrigin);
+        } else if (now - koPending.since > 2400){
+          fireKoEffect(now, koBody, null);
+        }
+      }
+    }
+
+    // 画面の外まで落ちた具材は消す（器の下に受け止めるものはない）
+    for (var rI = bodies.length - 1; rI >= 0; rI--){
+      if (bodies[rI].position.y > 420){
+        Matter.Composite.remove(world, bodies[rI]);
+        if (activeBody === bodies[rI]) activeBody = null;
+        bodies.splice(rI, 1);
+      }
+    }
+
+    // 静止判定
+    if (state === "falling"){
+      var elapsed = now - dropAt;
+      var allStill = true;
+      for (var j = 0; j < bodies.length; j++){
+        var bb = bodies[j];
+        if (!bb.isSleeping && (bb.speed > 0.65 || bb.angularSpeed > 0.04)){
+          allStill = false; break;
+        }
+      }
+      if (elapsed > 650 && allStill) stillFrames++; else stillFrames = 0;
+      if (stillFrames >= 10 || elapsed > 6500){
+        // タイムアウトでも落下中なら待つ
+        if (activeBody && !activeBody.plugin.landed && elapsed <= 10000){
+          // まだ落ちている
+        } else {
+          settleSuccess();
+        }
+      }
+    }
+
+    // 結果は撃墜エフェクトが終わってから出す
+    if (state === "collapsing" && now - collapseAt > 1350 && !koPending &&
+        (koAt < collapseAt || now - koAt > 1080)){
+      finishGame();
+    }
+
+    // カメラ：器が画面下に残る位置を基本にし、落下開始位置の具材が
+    // 上端に触れそうな分だけ上へ逃がす。余白は具材の実際の半分の高さ＋少しだけ
+    // に詰めるので、積み上がっても器はギリギリまで表示され続ける
+    if (state === "collapsing" || state === "over"){
+      camTarget = initialCamTop();
+    } else {
+      var aimW = Math.max(currentDef.w, currentDef.dw || 0);
+      var aimH = Math.max(currentDef.h, currentDef.dh || 0);
+      if (currentDef.imgRot){ var swapWH = aimW; aimW = aimH; aimH = swapWH; }
+      var aimHalfH = (Math.abs(aimW * Math.sin(angle)) +
+                      Math.abs(aimH * Math.cos(angle))) / 2;
+      var topMargin = Math.max(30, aimHalfH + 10);
+      camTarget = Math.min(initialCamTop(), spawnY() - topMargin);
+    }
+    camTop += (camTarget - camTop) * Math.min(1, dt * 0.0045);
+    camTop = Math.max(-6000, Math.min(200, camTop));
+    if (shake > 0) shake = Math.max(0, shake - dt * 0.02);
+
+    drawScene(now);
+  }
+
+  /* ---------- 起動 ---------- */
+  resize();
+  resetGame(true);
+  // レイアウト確定後にもう一度サイズを合わせる
+  requestAnimationFrame(function(){
+    resize();
+    camTop = camTarget = initialCamTop();
+  });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
