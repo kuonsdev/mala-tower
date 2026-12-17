@@ -574,6 +574,21 @@
     statics.push(Matter.Bodies.rectangle(CX, SOUP_Y + 12, 299, 24, {
       isStatic:true, friction:1.4, frictionStatic:2.2, label:"soup"
     }));
+    // フチのガード判定（見えない壁）：
+    // 土台は一直線なので、積み重ねるうちに下層の具材が少しずつ左右へずれ、
+    // 崩れていないのに丼のフチからこぼれてしまうことがある。
+    // 摩擦はいじらず、フチの両端に低いガードを置いて一度積んだ具材が
+    // 端からこぼれるのを止める。高さは下層1〜2段分だけなので、
+    // 上層が崩れて落ちる動きは妨げない。
+    // 落下中の具材とは衝突しない（collisionFilterで制御）ので、
+    // てっぺんから転がってきた具材が不自然に止まることもない
+    var guardOpts = {
+      isStatic:true, friction:0.2, frictionStatic:0.4, label:"guard",
+      collisionFilter:{ category:0x0002, mask:0x0001 }
+    };
+    guardOpts.chamfer = { radius: 5 };
+    statics.push(Matter.Bodies.rectangle(36, SOUP_Y - 18, 10, 36, guardOpts));
+    statics.push(Matter.Bodies.rectangle(W - 36, SOUP_Y - 18, 10, 36, guardOpts));
     // 器の外壁にもグラフィックの輪郭どおり判定を置く。
     // こぼれた具材が橙の壁をすり抜けず、外壁を滑って落ちていく
     // 横幅を10%縮めた器の輪郭に合わせ、各xを中心190へ10%寄せた位置
@@ -644,7 +659,10 @@
       density: def.density != null ? def.density : 0.0015,
       slop: 0.02,
       sleepThreshold: 110,
-      label: "ingredient"
+      label: "ingredient",
+      // 落下中はフチのガード（category 0x0002）と衝突しない。
+      // 積み終わって静止したら settleSuccess でガードと当たるようになる
+      collisionFilter: { category: 0x0001, mask: 0x0001 }
     };
     var body;
     if (def.shape === "cross"){
@@ -730,6 +748,16 @@
 
   function settleSuccess(){
     settledCount++;
+    // 一度積んだ具材はフチのガードと当たるようにして、端からこぼれるのを防ぐ
+    for (var i = 0; i < bodies.length; i++){
+      bodies[i].plugin.settledOnce = true;
+      bodies[i].collisionFilter.mask = 0x0001 | 0x0002;
+      if (bodies[i].parts){
+        for (var p = 1; p < bodies[i].parts.length; p++){
+          bodies[i].parts[p].collisionFilter.mask = 0x0001 | 0x0002;
+        }
+      }
+    }
     activeBody = null;
     currentDef = nextDef || drawDef();
     nextDef = drawDef();
@@ -1766,6 +1794,26 @@
         (sqB.plugin.squash || 0) + sqB.plugin.squashVel * dtSec));
     }
     ripples = ripples.filter(function(rp){ return now - rp.at < 1000; });
+
+    // ガードは「ゆっくりずれてこぼれる」のを止めるためだけのもの。
+    // 崩れて勢いよく動いている具材や、すでにガードの外側へ出た具材は
+    // ガードと当たらないようにして、そのまま落ちてもらう
+    // （ガードに引っかかって空中で止まるのを防ぐ）
+    for (var gmI = 0; gmI < bodies.length; gmI++){
+      var gmB = bodies[gmI];
+      if (!gmB.plugin.settledOnce) continue;
+      var gmOutside = Math.abs(gmB.position.x - CX) > 148;
+      var gmFast = gmB.speed > 2.6;
+      var gmMask = (gmOutside || gmFast) ? 0x0001 : (0x0001 | 0x0002);
+      if (gmB.collisionFilter.mask !== gmMask){
+        gmB.collisionFilter.mask = gmMask;
+        if (gmB.parts){
+          for (var gmP = 1; gmP < gmB.parts.length; gmP++){
+            gmB.parts[gmP].collisionFilter.mask = gmMask;
+          }
+        }
+      }
+    }
 
     // 物理（撃墜発動の直後は一瞬止めるヒットストップ）
     if (state !== "title" && !(state === "collapsing" && now - koAt >= 0 && now - koAt < 130)){
